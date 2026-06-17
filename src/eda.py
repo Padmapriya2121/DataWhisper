@@ -84,7 +84,7 @@ def plot_count_plots(df, max_plots=6, max_categories=20):
             fig, ax = plt.subplots(figsize=(8, 4))
             # Sort by count for better visualization
             order = df[col].value_counts().index
-            sns.countplot(data=df, x=col, order=order, palette='viridis', ax=ax)
+            sns.countplot(data=df, x=col, order=order, hue=col, legend=False, ax=ax)
             ax.set_title(f'Count Plot of {col}')
             plt.xticks(rotation=45)
             cat_plots_dict[col] = fig
