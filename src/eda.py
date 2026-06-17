@@ -15,6 +15,47 @@ def generate_summary_stats(df):
     """Returns summary statistics for the dataframe."""
     return df.describe(include='all').T
 
+@st.cache_data(show_spinner="Analyzing Skewness...")
+def analyze_skewness(df, threshold=0.75):
+    """Analyzes skewness of numerical columns in the dataframe.
+    
+    Args:
+        df: Input dataframe
+        threshold: Skewness threshold (default 0.75)
+    
+    Returns:
+        tuple: (skewness_df, skewed_plots_dict)
+    """
+    skewed_plots_dict = {}
+    
+    if df.empty:
+        return None, skewed_plots_dict
+    
+    numeric_df = df.select_dtypes(include=[np.number])
+    if numeric_df.empty:
+        return None, skewed_plots_dict
+    
+    skewness = numeric_df.skew().reset_index()
+    skewness.columns = ['Feature', 'Skewness']
+    skewness['Direction'] = skewness['Skewness'].apply(
+        lambda x: 'Right Skewed' if x > threshold else ('Left Skewed' if x < -threshold else 'Symmetric')
+    )
+    skewness['Highly Skewed'] = skewness['Skewness'].abs() > threshold
+    skewness = skewness.sort_values('Skewness', key=abs, ascending=False)
+    
+    highly_skewed = skewness[skewness['Highly Skewed']]
+    for col in highly_skewed['Feature'].values[:6]:
+        clean_data = df[col].dropna()
+        if clean_data.empty:
+            continue
+        fig, ax = plt.subplots(figsize=(8, 4))
+        sns.histplot(clean_data, kde=True, color='#f97316', ax=ax)
+        skew_val = clean_data.skew()
+        ax.set_title(f'Distribution of {col} (Skewness: {skew_val:.2f})')
+        skewed_plots_dict[col] = fig
+    
+    return skewness, skewed_plots_dict
+
 @st.cache_data(show_spinner="Generating Missing Values...")
 def plot_missing_values(df):
     """Plots a heatmap of missing values using Seaborn."""
@@ -35,7 +76,6 @@ def plot_correlation_matrix(df):
     if df.empty:
         return None
     numeric_df = df.select_dtypes(include=[np.number])
-    # Remove columns that are all NaN or constant
     numeric_df = numeric_df.dropna(axis=1, how='all')
     numeric_df = numeric_df.loc[:, (numeric_df.nunique() > 1)] 
     
@@ -82,7 +122,6 @@ def plot_count_plots(df, max_plots=6, max_categories=20):
             continue
         if df[col].nunique() <= max_categories:
             fig, ax = plt.subplots(figsize=(8, 4))
-            # Sort by count for better visualization
             order = df[col].value_counts().index
             sns.countplot(data=df, x=col, order=order, hue=col, legend=False, ax=ax)
             ax.set_title(f'Count Plot of {col}')
